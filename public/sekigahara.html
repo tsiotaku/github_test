@@ -1,0 +1,750 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>関ヶ原の戦い 1600 ｜ 3D特別番組</title>
+<style>
+  :root{
+    --west:#d8332f; --east:#2f6fd8; --neutral:#9a9a9a;
+    --gold:#d9b24a; --ink:#0d0f14;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;height:100%;background:#05070c;overflow:hidden;
+    font-family:"Hiragino Kaku Gothic ProN","Yu Gothic","Noto Sans CJK JP","Microsoft JhengHei",sans-serif;
+    color:#f4f1e6;-webkit-font-smoothing:antialiased;}
+  #app{position:fixed;inset:0;}
+  canvas{display:block;}
+
+  /* ---- cinematic frame overlays ---- */
+  #vignette{position:fixed;inset:0;pointer-events:none;z-index:20;
+    box-shadow:inset 0 0 240px 60px rgba(0,0,0,.78);}
+  #bars{position:fixed;inset:0;pointer-events:none;z-index:19;}
+  #bars::before,#bars::after{content:"";position:absolute;left:0;right:0;height:38px;background:#000;opacity:.55;}
+  #bars::before{top:0;} #bars::after{bottom:0;}
+  #grain{position:fixed;inset:0;pointer-events:none;z-index:21;opacity:.05;mix-blend-mode:overlay;
+    background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");}
+
+  /* ---- title bar ---- */
+  #topbar{position:fixed;top:8px;left:0;right:0;z-index:25;display:flex;justify-content:space-between;
+    align-items:flex-start;padding:6px 18px;pointer-events:none;}
+  .brand{display:flex;align-items:center;gap:12px;}
+  .onair{background:var(--west);color:#fff;font-weight:800;font-size:12px;letter-spacing:2px;
+    padding:4px 9px;border-radius:3px;box-shadow:0 0 14px rgba(216,51,47,.8);animation:pulse 2s infinite;}
+  @keyframes pulse{50%{opacity:.55;}}
+  .title{font-size:22px;font-weight:800;letter-spacing:3px;text-shadow:0 2px 10px #000;}
+  .title small{display:block;font-size:11px;font-weight:500;letter-spacing:4px;color:var(--gold);}
+  #clockwrap{text-align:right;text-shadow:0 2px 8px #000;}
+  #clock{font-size:30px;font-weight:800;letter-spacing:2px;font-variant-numeric:tabular-nums;}
+  #phaseTitle{font-size:13px;color:var(--gold);letter-spacing:2px;}
+
+  /* ---- legend (left) ---- */
+  #legend{position:fixed;left:16px;top:78px;z-index:25;font-size:12.5px;line-height:1.7;
+    background:rgba(8,10,16,.5);border:1px solid rgba(217,178,74,.35);border-radius:8px;
+    padding:10px 13px;backdrop-filter:blur(3px);min-width:172px;}
+  #legend h4{margin:0 0 6px;font-size:12px;letter-spacing:2px;color:var(--gold);border-bottom:1px solid rgba(217,178,74,.3);padding-bottom:4px;}
+  .lg{display:flex;align-items:center;gap:8px;}
+  .sw{width:13px;height:13px;border-radius:3px;display:inline-block;}
+  .num{margin-left:auto;font-variant-numeric:tabular-nums;font-weight:700;}
+
+  /* ---- right controls ---- */
+  #cams{position:fixed;right:16px;top:78px;z-index:25;display:flex;flex-direction:column;gap:6px;align-items:flex-end;}
+  .btn{background:rgba(8,10,16,.6);border:1px solid rgba(217,178,74,.4);color:#f4f1e6;font-size:12px;
+    padding:6px 11px;border-radius:6px;cursor:pointer;letter-spacing:1px;transition:.15s;min-width:118px;text-align:center;}
+  .btn:hover{background:rgba(217,178,74,.22);border-color:var(--gold);}
+  .btn.tog{min-width:118px;}
+  .btn.on{background:rgba(217,178,74,.3);border-color:var(--gold);color:#fff;}
+
+  /* ---- lower third caption ---- */
+  #caption{position:fixed;left:50%;bottom:118px;transform:translateX(-50%);z-index:25;
+    max-width:74vw;text-align:center;pointer-events:none;}
+  #capEvent{display:inline-block;background:linear-gradient(90deg,rgba(216,51,47,0),rgba(0,0,0,.72) 12%,rgba(0,0,0,.72) 88%,rgba(47,111,216,0));
+    padding:9px 26px;border-radius:4px;border-top:2px solid var(--gold);font-size:16px;font-weight:700;
+    letter-spacing:1px;text-shadow:0 2px 6px #000;opacity:0;transition:opacity .4s;}
+  #capSub{font-size:12.5px;color:#d9cfa6;margin-top:5px;text-shadow:0 1px 4px #000;opacity:0;transition:opacity .4s;}
+
+  /* ---- timeline bar (bottom) ---- */
+  #timeline{position:fixed;left:0;right:0;bottom:0;z-index:26;background:rgba(6,8,12,.82);
+    border-top:1px solid rgba(217,178,74,.4);padding:10px 20px 12px;backdrop-filter:blur(4px);}
+  #tlrow{display:flex;align-items:center;gap:14px;}
+  .ctrlbtn{background:none;border:1px solid rgba(217,178,74,.5);color:#f4f1e6;width:38px;height:34px;
+    border-radius:6px;cursor:pointer;font-size:15px;display:flex;align-items:center;justify-content:center;}
+  .ctrlbtn:hover{background:rgba(217,178,74,.2);}
+  #speed{background:none;color:#f4f1e6;border:1px solid rgba(217,178,74,.5);border-radius:6px;padding:6px;font-size:12px;}
+  #track{position:relative;flex:1;height:30px;}
+  #scrub{position:absolute;left:0;right:0;top:13px;width:100%;-webkit-appearance:none;appearance:none;height:5px;
+    background:linear-gradient(90deg,#444,#666);border-radius:3px;outline:none;margin:0;}
+  #scrub::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;
+    background:var(--gold);border:2px solid #fff;cursor:pointer;box-shadow:0 0 8px rgba(217,178,74,.9);}
+  #scrub::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:var(--gold);border:2px solid #fff;cursor:pointer;}
+  .tick{position:absolute;top:0;transform:translateX(-50%);font-size:9.5px;color:#cdbf90;text-align:center;pointer-events:none;}
+  .tick::after{content:"";display:block;width:1px;height:9px;background:rgba(217,178,74,.6);margin:2px auto 0;}
+  .tick.evt::after{background:var(--west);height:13px;}
+  #help{position:fixed;left:16px;bottom:120px;z-index:25;font-size:11px;color:#b9b09a;
+    background:rgba(8,10,16,.45);padding:5px 9px;border-radius:6px;border:1px solid rgba(217,178,74,.25);}
+
+  /* commander & place labels */
+  .lbl{font-size:11px;font-weight:700;color:#fff;text-shadow:0 1px 3px #000,0 0 6px #000;white-space:nowrap;
+    pointer-events:none;transform:translateY(-4px);}
+  .lbl .force{font-weight:500;font-size:10px;opacity:.92;}
+  .lbl.w{border-bottom:2px solid var(--west);} .lbl.e{border-bottom:2px solid var(--east);} .lbl.n{border-bottom:2px solid var(--neutral);}
+  .place{font-size:13px;font-weight:800;letter-spacing:2px;color:#ffe9a8;text-shadow:0 1px 4px #000,0 0 8px #000;pointer-events:none;}
+  .place.road{font-size:11px;color:#cfe3ff;letter-spacing:1px;opacity:.9;}
+  .place.mt{color:#fff3cf;}
+
+  #loading{position:fixed;inset:0;z-index:40;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    background:#05070c;color:var(--gold);gap:14px;text-align:center;}
+  #loading .t{font-size:24px;font-weight:800;letter-spacing:4px;}
+  #loading .s{font-size:13px;color:#cdbf90;letter-spacing:2px;}
+  .spin{width:34px;height:34px;border:3px solid rgba(217,178,74,.25);border-top-color:var(--gold);border-radius:50%;animation:sp 1s linear infinite;}
+  @keyframes sp{to{transform:rotate(360deg);}}
+  #err{max-width:560px;font-size:13px;color:#ffb4b0;line-height:1.6;display:none;}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="bars"></div><div id="vignette"></div><div id="grain"></div>
+
+<div id="topbar">
+  <div class="brand">
+    <span class="onair">● ON AIR</span>
+    <div class="title">関ヶ原の戦い<small>SEKIGAHARA 1600 ・ 3D 特別番組</small></div>
+  </div>
+  <div id="clockwrap">
+    <div id="clock">06:00</div>
+    <div id="phaseTitle">布陣</div>
+  </div>
+</div>
+
+<div id="legend">
+  <h4>軍勢 LEGEND</h4>
+  <div class="lg"><span class="sw" style="background:var(--west)"></span>西軍（石田方）<span class="num" id="wNum">0</span></div>
+  <div class="lg"><span class="sw" style="background:var(--east)"></span>東軍（徳川方）<span class="num" id="eNum">0</span></div>
+  <div class="lg"><span class="sw" style="background:var(--neutral)"></span>日和見・不戦</div>
+  <div style="margin-top:6px;font-size:11px;color:#cdbf90;">軍旗の紋＝各将の家紋<br>箱の大きさ＝兵力<br>矢印＝進軍方向</div>
+</div>
+
+<div id="cams">
+  <button class="btn" data-cam="overview">📺 全景</button>
+  <button class="btn" data-cam="west">🔴 西軍本陣（笹尾山）</button>
+  <button class="btn" data-cam="matsuo">⛰ 松尾山（小早川）</button>
+  <button class="btn" data-cam="center">⚔ 主戦場（中央）</button>
+  <button class="btn" data-cam="east">🔵 東軍本陣（桃配山）</button>
+  <button class="btn tog on" id="togLabels">🏷 武将名 表示</button>
+  <button class="btn tog on" id="togWeather">🌧 天候演出</button>
+  <button class="btn tog on" id="togFx">💥 砲煙演出</button>
+</div>
+
+<div id="caption"><div id="capEvent"></div><div id="capSub"></div></div>
+<div id="help">マウス：ドラッグで回転 ／ ホイールで拡大 ／ 右ドラッグで移動</div>
+
+<div id="timeline">
+  <div id="tlrow">
+    <button class="ctrlbtn" id="playBtn">▶</button>
+    <button class="ctrlbtn" id="restartBtn">⟲</button>
+    <select id="speed">
+      <option value="0.4">0.5×</option>
+      <option value="1" selected>1×</option>
+      <option value="2">2×</option>
+      <option value="4">4×</option>
+    </select>
+    <div id="track"><input id="scrub" type="range" min="0" max="1000" value="0" /></div>
+  </div>
+</div>
+
+<div id="loading">
+  <div class="t">関ヶ原の戦い</div>
+  <div class="spin"></div>
+  <div class="s">3D 戦況図を生成中…</div>
+  <div id="err"></div>
+</div>
+
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+}}
+</script>
+
+<script type="module">
+let bootOk=false;
+window.addEventListener('error',e=>{ if(!bootOk) showErr(e.message); });
+function showErr(msg){
+  const er=document.getElementById('err');
+  document.querySelector('#loading .s').textContent='読み込みエラー';
+  er.style.display='block';
+  er.innerHTML='3Dライブラリ(Three.js)の取得に失敗しました。<br>このページはCDN(jsdelivr)からの読み込みにインターネット接続が必要です。<br><br><code style="color:#cdbf90">'+msg+'</code>';
+}
+
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+bootOk=true;
+
+/* ============================================================
+   時間軸（戦闘は 06:00〜14:30 で表現）
+   ============================================================ */
+const T0=6.0, T1=14.5;
+let t=T0, playing=false, speed=1;
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const lerp=(a,b,k)=>a+(b-a)*k;
+function fmtClock(h){const hh=Math.floor(h),mm=Math.floor((h-hh)*60);return String(hh).padStart(2,'0')+':'+String(mm).padStart(2,'0');}
+
+/* ============================================================
+   地形：関ヶ原盆地を囲む山々（家康・三成布陣図に基づく配置）
+   座標系： +X=東, +Z=南, 北=−Z
+   ============================================================ */
+const MOUNTS=[
+  {n:'伊吹山', x:-235,z:-185, h:175, r:95},
+  {n:'笹尾山', x:-150,z:-78,  h:52,  r:30, lbl:true},
+  {n:'天満山', x:-112,z:18,   h:40,  r:26, lbl:true},
+  {n:'松尾山', x:-122,z:152,  h:78,  r:46, lbl:true},
+  {n:'南宮山', x:132,z:122,   h:92,  r:58, lbl:true},
+  {n:'桃配山', x:152,z:32,    h:46,  r:30, lbl:true},
+  {n:'',       x:-55,z:-160,  h:60,  r:72},
+  {n:'',       x:55,z:205,    h:58,  r:85},
+  {n:'',       x:210,z:-25,   h:55,  r:46},
+  {n:'',       x:-205,z:60,   h:70,  r:60},
+];
+function height(x,z){
+  let h=2+Math.sin(x*0.05)*Math.cos(z*0.045)*1.4; // basin floor
+  for(const m of MOUNTS){
+    const dx=x-m.x, dz=z-m.z, d2=dx*dx+dz*dz;
+    h+=m.h*Math.exp(-d2/(2*m.r*m.r));
+  }
+  return h;
+}
+
+/* ============================================================
+   家紋（軍旗用）— canvasで描画
+   ============================================================ */
+function crestCanvas(type, ink, kanji){
+  const c=document.createElement('canvas'); c.width=c.height=200;
+  const g=c.getContext('2d'); const R=78, cx=100, cy=100;
+  g.clearRect(0,0,200,200);
+  g.save(); g.strokeStyle=ink; g.fillStyle=ink; g.lineCap='round'; g.lineJoin='round';
+  const ring=(rr,w)=>{g.lineWidth=w;g.beginPath();g.arc(cx,cy,rr,0,7);g.stroke();};
+  const dot=(x,y,rr)=>{g.beginPath();g.arc(x,y,rr,0,7);g.fill();};
+  const text=(s,sz)=>{g.font='800 '+sz+'px "Yu Mincho","Hiragino Mincho ProN",serif';
+    g.textAlign='center';g.textBaseline='middle';g.fillText(s,cx,cy+sz*0.04);};
+  switch(type){
+    case 'kanji': ring(R,7); text(kanji,98); break;
+    case 'ishida': // 大一大万大吉
+      ring(R,6); g.font='800 40px "Yu Mincho",serif'; g.textAlign='center'; g.textBaseline='middle';
+      g.fillText('大一',cx,cy-42); g.fillText('大万',cx,cy); g.fillText('大吉',cx,cy+42); break;
+    case 'aoi': { ring(R,6); // 三つ葉葵
+      for(let i=0;i<3;i++){ g.save(); g.translate(cx,cy); g.rotate(i*Math.PI*2/3);
+        g.beginPath(); g.moveTo(0,-8);
+        g.bezierCurveTo(34,-12,40,-58,0,-66); g.bezierCurveTo(-40,-58,-34,-12,0,-8);
+        g.fill();
+        g.fillStyle='rgba(255,255,255,.001)'; g.restore(); g.fillStyle=ink;
+        g.save(); g.translate(cx,cy); g.rotate(i*Math.PI*2/3);
+        g.strokeStyle='#fff'; g.lineWidth=2.4; g.beginPath(); g.moveTo(0,-14); g.lineTo(0,-58); g.stroke();
+        g.restore(); g.strokeStyle=ink; }
+      dot(cx,cy,7); break; }
+    case 'shimazu': ring(R,8); // 丸に十字
+      g.lineWidth=12; g.beginPath(); g.moveTo(cx,cy-R+6);g.lineTo(cx,cy+R-6);
+      g.moveTo(cx-R+6,cy);g.lineTo(cx+R-6,cy); g.stroke(); break;
+    case 'tomoe': { ring(R,6); // 三つ巴
+      for(let i=0;i<3;i++){ g.save(); g.translate(cx,cy); g.rotate(i*Math.PI*2/3);
+        g.beginPath(); g.arc(0,-30,22,0,7); g.fill();
+        g.beginPath(); g.moveTo(0,-8); g.quadraticCurveTo(28,-18,8,-52);
+        g.quadraticCurveTo(-2,-30,0,-8); g.fill(); g.restore(); } break; }
+    case 'ichimonji': ring(R,5); // 一文字三星
+      g.lineWidth=10; g.beginPath(); g.moveTo(cx-48,cy-34); g.lineTo(cx+48,cy-34); g.stroke();
+      dot(cx,cy+6,15); dot(cx-30,cy+42,15); dot(cx+30,cy+42,15); break;
+    case 'kuyo': ring(R,5); dot(cx,cy,17); // 九曜
+      for(let i=0;i<8;i++){const a=i*Math.PI/4;dot(cx+Math.cos(a)*46,cy+Math.sin(a)*46,11);} break;
+    case 'janome': ring(R,7); ring(40,16); break; // 蛇の目
+    case 'wachigai': g.lineWidth=8; // 輪違い
+      g.beginPath();g.arc(cx-26,cy,40,0,7);g.stroke(); g.beginPath();g.arc(cx+26,cy,40,0,7);g.stroke(); break;
+    case 'omodaka': { ring(R,5); // 沢瀉（おもだか）
+      g.beginPath(); g.moveTo(cx,cy+44); g.lineTo(cx-30,cy-6); g.lineTo(cx-10,cy-6);
+      g.lineTo(cx,cy-44); g.lineTo(cx+10,cy-6); g.lineTo(cx+30,cy-6); g.closePath(); g.fill(); break; }
+    case 'fujitomoe': ring(R,6); ring(46,5); // 藤巴（簡略）
+      for(let i=0;i<6;i++){const a=i*Math.PI/3;dot(cx+Math.cos(a)*46,cy+Math.sin(a)*46,9);}
+      dot(cx,cy,12); break;
+    case 'katabami': { ring(R,5); // 片喰
+      for(let i=0;i<3;i++){ g.save(); g.translate(cx,cy); g.rotate(i*Math.PI*2/3);
+        g.beginPath(); g.moveTo(0,-6); g.bezierCurveTo(26,-14,26,-54,0,-50);
+        g.bezierCurveTo(-26,-54,-26,-14,0,-6); g.fill(); g.restore(); } break; }
+    case 'butterfly': { ring(R,5); // 揚羽蝶（簡略）
+      g.beginPath(); g.ellipse(cx-22,cy-16,20,16,-0.5,0,7); g.fill();
+      g.beginPath(); g.ellipse(cx+22,cy-16,20,16,0.5,0,7); g.fill();
+      g.beginPath(); g.ellipse(cx-18,cy+20,15,18,0.3,0,7); g.fill();
+      g.beginPath(); g.ellipse(cx+18,cy+20,15,18,-0.3,0,7); g.fill(); break; }
+    case 'cross': ring(R,6); g.lineWidth=14; // 祇園守（十字・小西）
+      g.beginPath(); g.moveTo(cx,cy-46);g.lineTo(cx,cy+46);
+      g.moveTo(cx-30,cy-14);g.lineTo(cx+30,cy-14); g.stroke(); break;
+    case 'tachiaoi': ring(R,5); g.lineWidth=8; // 立葵（簡略）
+      g.beginPath();g.moveTo(cx,cy+46);g.lineTo(cx,cy-40);g.stroke();
+      for(const s of [-1,1])for(const yy of [-30,-2,26]){g.beginPath();g.ellipse(cx+s*20,cy+yy,16,11,s*0.5,0,7);g.fill();}
+      break;
+    case 'tsuta': { ring(R,5); // 蔦
+      g.beginPath(); g.moveTo(cx,cy-50); g.bezierCurveTo(cx+50,cy-30,cx+40,cy+44,cx,cy+50);
+      g.bezierCurveTo(cx-40,cy+44,cx-50,cy-30,cx,cy-50); g.fill();
+      g.fillStyle='#fff';g.beginPath();g.moveTo(cx,cy-30);g.bezierCurveTo(cx+26,cy-16,cx+20,cy+22,cx,cy+30);
+      g.bezierCurveTo(cx-20,cy+22,cx-26,cy-16,cx,cy-30);g.fill(); g.fillStyle=ink; break; }
+    default: ring(R,7); text(kanji||'家',96);
+  }
+  g.restore();
+  return c;
+}
+// 軍旗（のぼり）テクスチャ：旗布＝陣営色, 紋＝白
+function bannerTexture(sideColor, crestType, kanji){
+  const W=128,H=384,c=document.createElement('canvas');c.width=W;c.height=H;
+  const g=c.getContext('2d');
+  g.fillStyle=sideColor; g.fillRect(0,0,W,H);
+  g.fillStyle='rgba(0,0,0,.18)'; g.fillRect(0,0,10,H); // pole shadow
+  // white crest disc
+  const cx=W/2, cy=110, R=46;
+  g.fillStyle='#f7f3e6'; g.beginPath();g.arc(cx,cy,R+6,0,7);g.fill();
+  const cr=crestCanvas(crestType, sideColor, kanji);
+  g.drawImage(cr, cx-R, cy-R, R*2, R*2);
+  // lower stripe + faint character
+  g.fillStyle='rgba(255,255,255,.85)'; g.fillRect(18,H-150,W-36,5);
+  const tex=new THREE.CanvasTexture(c); tex.anisotropy=8; return tex;
+}
+
+/* ============================================================
+   武将データ（陣営・兵力・家紋・キーフレーム）
+   side: 'west' | 'east' ; turn:寝返り時刻(該当者) ; idle:不戦
+   kf: 時刻ごとの[t,x,z]（線形補間） ; rout:壊走開始時刻
+   ============================================================ */
+const G=[
+ // ---- 西軍（赤） ----
+ {id:'ishida',  n:'石田三成', side:'west', force:6000,  crest:'ishida',  kf:[[6,-150,-78],[13,-150,-78],[13.9,-215,-150]], rout:13},
+ {id:'shimazu', n:'島津義弘', side:'west', force:1500,  crest:'shimazu', kf:[[6,-118,-42],[13.5,-118,-42],[13.9,20,8],[14.3,120,78]], breakthrough:13.5},
+ {id:'konishi', n:'小西行長', side:'west', force:4000,  crest:'cross',   kf:[[6,-122,46],[8,-110,44],[13,-110,44],[13.5,-185,80]], rout:13},
+ {id:'ukita',   n:'宇喜多秀家',side:'west', force:17000, crest:'kanji',ji:'兒', kf:[[6,-106,18],[9,-84,22],[13,-84,22],[13.4,-175,-15]], rout:13},
+ {id:'otani',   n:'大谷吉継', side:'west', force:1500,  crest:'butterfly',kf:[[6,-72,92],[12.4,-72,92]], rout:12.4, perish:12.7},
+ {id:'kobaya',  n:'小早川秀秋',side:'west', turn:12.0, force:15600, crest:'tomoe', kf:[[6,-122,150],[12,-122,150],[12.4,-86,104],[13,-100,46]]},
+ {id:'wakisaka',n:'脇坂安治', side:'west', turn:12.0, force:1000, crest:'wachigai', kf:[[6,-96,132],[12,-96,132],[12.5,-78,100]]},
+ {id:'mori',    n:'毛利秀元', side:'west', force:15000, crest:'ichimonji', idle:true, kf:[[6,132,118]]},
+ {id:'choso',   n:'長宗我部盛親',side:'west',force:6600, crest:'katabami', idle:true, kf:[[6,150,150]]},
+ {id:'ankoku',  n:'安国寺恵瓊',side:'west', force:1800, crest:'kanji',ji:'恵', idle:true, kf:[[6,170,162]]},
+ {id:'natsuka', n:'長束正家', side:'west', force:1500, crest:'kanji',ji:'長', idle:true, kf:[[6,178,176]]},
+ // ---- 東軍（青） ----
+ {id:'ieyasu',  n:'徳川家康', side:'east', force:30000, crest:'aoi', hq:true, kf:[[6,152,32],[11,152,32],[11.4,42,12],[14.5,42,12]]},
+ {id:'fukushima',n:'福島正則',side:'east', force:6000, crest:'omodaka', kf:[[6,-30,36],[9,-66,28],[14.5,-72,24]]},
+ {id:'kuroda',  n:'黒田長政', side:'east', force:5400, crest:'fujitomoe', kf:[[6,-96,-60],[9,-118,-66],[14.5,-130,-72]]},
+ {id:'hosokawa',n:'細川忠興', side:'east', force:5000, crest:'kuyo', kf:[[6,-80,-52],[9,-100,-56]]},
+ {id:'kato',    n:'加藤嘉明', side:'east', force:3000, crest:'janome', kf:[[6,-86,-30],[9,-100,-34]]},
+ {id:'tanaka',  n:'田中吉政', side:'east', force:3000, crest:'kanji',ji:'田', kf:[[6,-100,-8],[9,-112,-6]]},
+ {id:'ii',      n:'井伊直政', side:'east', force:3600, crest:'kanji',ji:'井', kf:[[6,-50,55],[8,-66,40],[12.6,-80,60]]},
+ {id:'tadayoshi',n:'松平忠吉',side:'east', force:3000, crest:'aoi', kf:[[6,-44,60],[8,-60,46]]},
+ {id:'honda',   n:'本多忠勝', side:'east', force:500,  crest:'tachiaoi', kf:[[6,10,40],[12,-30,30]]},
+ {id:'todo',    n:'藤堂高虎', side:'east', force:2500, crest:'tsuta', kf:[[6,-56,92],[10,-62,96]]},
+ {id:'kyogoku', n:'京極高知', side:'east', force:3000, crest:'kanji',ji:'京', kf:[[6,-48,98],[10,-56,100]]},
+];
+
+/* 重大事件（時刻・キャプション・カメラ） */
+const EVENTS=[
+ {t:6.0, e:'両軍布陣 ― 濃霧の関ヶ原',      s:'西軍 約8.4万 / 東軍 約7.5万。早朝の霧の中、鶴翼の陣で対峙。', cam:'overview'},
+ {t:8.0, e:'開戦 ― 井伊直政・松平忠吉の抜け駆け', s:'井伊隊が宇喜多隊へ向け先制射撃。鉄砲が火を噴き全面戦闘へ。', cam:'center'},
+ {t:9.5, e:'中央の激戦 ― 一進一退',         s:'宇喜多×福島、石田×黒田・細川。両軍譲らず膠着状態が続く。', cam:'center'},
+ {t:11.3,e:'家康、桃配山より前進 ― 問鉄砲',  s:'家康本陣が中央へ。松尾山の小早川へ催促の鉄砲を撃ち込む。', cam:'matsuo'},
+ {t:12.0,e:'小早川秀秋、寝返る！',           s:'1万5千が大谷隊へ突撃。脇坂ら4隊も呼応して東軍へ寝返る。', cam:'matsuo'},
+ {t:12.6,e:'大谷吉継隊 壊滅 ― 吉継自刃',     s:'奮戦するも衆寡敵せず。大谷隊崩れ、西軍の一角が瓦解する。', cam:'matsuo'},
+ {t:13.2,e:'西軍 総崩れ',                    s:'小西・宇喜多・石田の諸隊が相次いで壊走。戦線が崩壊する。', cam:'west'},
+ {t:13.7,e:'島津の退き口 ― 敵中突破',        s:'島津義弘、わずか1500で東軍本陣正面を突破し戦場を離脱。', cam:'center'},
+ {t:14.2,e:'東軍勝利 ― 天下分け目 決す',     s:'毛利・長宗我部は南宮山で不戦のまま。徳川家康、勝利を収める。', cam:'overview'},
+];
+
+/* ============================================================
+   THREE.js セットアップ
+   ============================================================ */
+const app=document.getElementById('app');
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x0a1018);
+scene.fog=new THREE.FogExp2(0x9aa6b0, 0.0016);
+
+const camera=new THREE.PerspectiveCamera(48, innerWidth/innerHeight, 1, 4000);
+camera.position.set(180,210,420);
+
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(innerWidth,innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+app.appendChild(renderer.domElement);
+
+const labelRenderer=new CSS2DRenderer();
+labelRenderer.setSize(innerWidth,innerHeight);
+labelRenderer.domElement.style.position='fixed';
+labelRenderer.domElement.style.top='0';
+labelRenderer.domElement.style.pointerEvents='none';
+labelRenderer.domElement.style.zIndex='15';
+app.appendChild(labelRenderer.domElement);
+
+const controls=new OrbitControls(camera,renderer.domElement);
+controls.enableDamping=true; controls.dampingFactor=0.07;
+controls.maxPolarAngle=Math.PI*0.49; controls.minDistance=40; controls.maxDistance=900;
+controls.target.set(-40,0,30);
+
+/* lights */
+const hemi=new THREE.HemisphereLight(0xbfd4ff,0x40392c,0.7); scene.add(hemi);
+const sun=new THREE.DirectionalLight(0xffe9c4,1.05);
+sun.position.set(-260,300,-120); sun.castShadow=true;
+sun.shadow.mapSize.set(2048,2048);
+const sc=sun.shadow.camera; sc.left=-400;sc.right=400;sc.top=400;sc.bottom=-400;sc.near=10;sc.far=1200;
+scene.add(sun);
+const fillSun=new THREE.DirectionalLight(0x88aaff,0.25); fillSun.position.set(200,160,260); scene.add(fillSun);
+
+/* ============================================================
+   地形メッシュ
+   ============================================================ */
+const SIZE=620, SEG=200;
+const geo=new THREE.PlaneGeometry(SIZE,SIZE,SEG,SEG);
+geo.rotateX(-Math.PI/2);
+const pos=geo.attributes.position;
+const colors=[];
+const cLow=new THREE.Color(0x35502a), cMid=new THREE.Color(0x5f6b39), cHigh=new THREE.Color(0x7c6f4e), cTop=new THREE.Color(0x9a9384);
+for(let i=0;i<pos.count;i++){
+  const x=pos.getX(i), z=pos.getZ(i);
+  const y=height(x,z); pos.setY(i,y);
+  const c=new THREE.Color();
+  if(y<8) c.copy(cLow).lerp(cMid, clamp(y/8,0,1));
+  else if(y<45) c.copy(cMid).lerp(cHigh, (y-8)/37);
+  else c.copy(cHigh).lerp(cTop, clamp((y-45)/90,0,1));
+  c.offsetHSL(0,0,(Math.sin(x*0.3)*Math.cos(z*0.3))*0.015);
+  colors.push(c.r,c.g,c.b);
+}
+geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+geo.computeVertexNormals();
+const terrain=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.96,metalness:0,flatShading:false}));
+terrain.receiveShadow=true; scene.add(terrain);
+
+/* 街道（道）を盆地に描く */
+function addRoad(points,width,color){
+  const curve=new THREE.CatmullRomCurve3(points.map(p=>new THREE.Vector3(p[0],height(p[0],p[1])+0.4,p[1])));
+  const pts=curve.getPoints(120);
+  const g=new THREE.BufferGeometry();const arr=[];
+  for(let i=0;i<pts.length-1;i++){
+    const a=pts[i],b=pts[i+1];const dir=new THREE.Vector3().subVectors(b,a).normalize();
+    const side=new THREE.Vector3(-dir.z,0,dir.x).multiplyScalar(width/2);
+    arr.push(a.x-side.x,a.y,a.z-side.z, a.x+side.x,a.y,a.z+side.z, b.x-side.x,b.y,b.z-side.z);
+    arr.push(b.x-side.x,b.y,b.z-side.z, a.x+side.x,a.y,a.z+side.z, b.x+side.x,b.y,b.z+side.z);
+  }
+  g.setAttribute('position',new THREE.Float32BufferAttribute(arr,3));g.computeVertexNormals();
+  scene.add(new THREE.Mesh(g,new THREE.MeshStandardMaterial({color,roughness:1,transparent:true,opacity:.55})));
+}
+addRoad([[-300,-30],[-160,-20],[-40,8],[60,20],[170,28],[300,40]],8,0xcab98a); // 中山道
+addRoad([[-150,-78],[-180,-150],[-230,-260]],6,0xb8aa80);                       // 北国街道
+addRoad([[60,20],[120,90],[160,200],[200,300]],6,0xb8aa80);                     // 伊勢街道
+
+/* ============================================================
+   ラベル（地名・武将）
+   ============================================================ */
+const placeLabels=[];
+function placeLabel(text,x,z,cls,yoff=6){
+  const d=document.createElement('div'); d.className='place '+(cls||''); d.textContent=text;
+  const o=new CSS2DObject(d); o.position.set(x,height(x,z)+yoff,z); scene.add(o); placeLabels.push(o); return o;
+}
+MOUNTS.forEach(m=>{ if(m.lbl) placeLabel(m.n,m.x,m.z,'mt',m.h*0.5+8); });
+placeLabel('伊吹山',-235,-185,'mt',95);
+placeLabel('関ヶ原',-30,55,'',8);
+placeLabel('中山道',40,16,'road',5);
+placeLabel('北国街道',-185,-150,'road',5);
+placeLabel('伊勢街道',140,150,'road',5);
+placeLabel('不破関',5,5,'road',5);
+
+/* コンパス */
+placeLabel('北 ▲',0,-280,'road',2);
+
+/* ============================================================
+   武将ユニット生成
+   ============================================================ */
+const SIDE_COLOR={west:'#d8332f',east:'#2f6fd8',neutral:'#9a9a9a'};
+function sideColorNow(u){
+  if(u.idle) return 'neutral';
+  if(u.turn!==undefined) return t>=u.turn ? 'east' : 'neutral';
+  return u.side;
+}
+function sideColorAtBuild(u){ // 旗の固定色（家紋表示用、寝返り前は陣営色）
+  if(u.turn!==undefined) return '#9a9a9a';
+  return SIDE_COLOR[u.side];
+}
+
+const units=[];
+const flagMat=new THREE.MeshBasicMaterial({side:THREE.DoubleSide,transparent:true});
+for(const u of G){
+  const grp=new THREE.Group(); scene.add(grp);
+  const fcol=clamp(u.force,400,30000);
+  const w=lerp(7,30,Math.sqrt(fcol/30000)); // 兵力で陣形の大きさ
+  const d=w*0.7;
+
+  // 陣形（兵の塊）— 上面に隊列模様
+  const tc=document.createElement('canvas');tc.width=tc.height=64;const tg=tc.getContext('2d');
+  tg.fillStyle='rgba(255,255,255,.0)';tg.fillRect(0,0,64,64);
+  tg.fillStyle='rgba(0,0,0,.28)';for(let yy=8;yy<64;yy+=12)for(let xx=8;xx<64;xx+=12){tg.fillRect(xx-2,yy-2,4,4);}
+  const topTex=new THREE.CanvasTexture(tc);
+  const box=new THREE.Mesh(new THREE.BoxGeometry(w,3,d),
+    [0,1,2,3,4,5].map(i=> new THREE.MeshStandardMaterial({color:0x888888,roughness:.85,map:i===2?topTex:null,transparent:true})));
+  box.position.y=1.6; box.castShadow=true; grp.add(box);
+
+  // 軍旗（のぼり）×複数 ＝ 兵力感
+  const nFlags=clamp(Math.round(Math.sqrt(fcol/30000)*5)+1,1,6);
+  const tex=bannerTexture(sideColorAtBuild(u),u.crest,u.ji);
+  const flags=[];
+  for(let i=0;i<nFlags;i++){
+    const fg=new THREE.Group();
+    const pole=new THREE.Mesh(new THREE.CylinderGeometry(0.35,0.35,22,6),new THREE.MeshStandardMaterial({color:0x4a3722}));
+    pole.position.y=11; fg.add(pole);
+    const flag=new THREE.Mesh(new THREE.PlaneGeometry(7,18), flagMat.clone());
+    flag.material.map=tex; flag.material.needsUpdate=true;
+    flag.position.set(3.6,15,0); fg.add(flag);
+    const fx=(i-(nFlags-1)/2)*Math.max(4,w/nFlags);
+    fg.position.set(fx, 3, 0); fg.userData.flag=flag;
+    grp.add(fg); flags.push(fg);
+  }
+
+  // 進軍方向の矢印
+  const arrow=new THREE.Mesh(new THREE.ConeGeometry(3,9,4),
+    new THREE.MeshBasicMaterial({color:0xffe9a8,transparent:true,opacity:.9}));
+  arrow.rotation.x=Math.PI/2; arrow.visible=false; grp.add(arrow);
+
+  // 武将名ラベル
+  const ld=document.createElement('div'); ld.className='lbl';
+  ld.innerHTML=u.n+'<br><span class="force">兵 '+u.force.toLocaleString()+'</span>';
+  const lo=new CSS2DObject(ld); lo.position.set(0,30,0); grp.add(lo);
+
+  units.push({...u, grp, box, flags, arrow, label:lo, labelDiv:ld, w});
+}
+
+/* ============================================================
+   砲煙・銃火 エフェクト（スプライトプール）
+   ============================================================ */
+function discTex(soft){
+  const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d');
+  const gr=g.createRadialGradient(32,32,0,32,32,32);
+  if(soft){gr.addColorStop(0,'rgba(230,230,235,.9)');gr.addColorStop(1,'rgba(180,180,190,0)');}
+  else{gr.addColorStop(0,'rgba(255,250,200,1)');gr.addColorStop(.4,'rgba(255,180,60,.9)');gr.addColorStop(1,'rgba(255,120,0,0)');}
+  g.fillStyle=gr;g.fillRect(0,0,64,64);return new THREE.CanvasTexture(c);
+}
+const flashTex=discTex(false), smokeTex=discTex(true);
+const POOL=260; const fx=[];
+const flashMat=new THREE.SpriteMaterial({map:flashTex,blending:THREE.AdditiveBlending,transparent:true,depthWrite:false});
+const smokeMat=new THREE.SpriteMaterial({map:smokeTex,transparent:true,depthWrite:false,opacity:.6});
+for(let i=0;i<POOL;i++){
+  const s=new THREE.Sprite(Math.random()<0.5?flashMat.clone():smokeMat.clone());
+  s.visible=false; scene.add(s); fx.push({s,life:0,max:1,smoke:false,vy:0,gr:0});
+}
+let fxi=0;
+function spawnFx(x,z,smoke){
+  const f=fx[fxi]; fxi=(fxi+1)%POOL;
+  const y=height(x,z)+ (smoke? 4+Math.random()*6 : 4+Math.random()*4);
+  f.s.position.set(x+(Math.random()-.5)*10, y, z+(Math.random()-.5)*10);
+  f.smoke=smoke; f.life=0;
+  if(smoke){ f.max=1.4+Math.random()*1.2; f.vy=4+Math.random()*4; f.gr=10+Math.random()*16;
+    f.s.material=smokeMat; f.s.material.color.setHex(0xd9dbe0);}
+  else{ f.max=0.18+Math.random()*0.12; f.vy=0; f.gr=6+Math.random()*5;
+    f.s.material=flashMat;}
+  f.s.scale.setScalar(f.gr); f.s.visible=true;
+}
+// 交戦前線（時刻範囲・激しさ）
+const FRONTS=[
+  {x:-78,z:24, a:8,b:13.2, r:1.0, name:'宇喜多×福島'},
+  {x:-110,z:-50,a:8,b:13.2, r:1.0, name:'石田×黒田・細川'},
+  {x:-105,z:-4, a:8,b:13.1, r:0.8, name:'小西×田中'},
+  {x:-62,z:46, a:8,b:12.8, r:0.7, name:'井伊×宇喜多'},
+  {x:-60,z:94, a:8,b:12.4, r:0.7, name:'大谷×藤堂・京極'},
+  {x:-78,z:108,a:12,b:12.7, r:1.8, name:'小早川×大谷（裏切り）'},
+];
+
+/* ============================================================
+   降雨・霧（天候演出）
+   ============================================================ */
+const RN=1400;
+const rainGeo=new THREE.BufferGeometry();
+const rp=new Float32Array(RN*3);
+for(let i=0;i<RN;i++){rp[i*3]=(Math.random()-.5)*620;rp[i*3+1]=Math.random()*260;rp[i*3+2]=(Math.random()-.5)*620;}
+rainGeo.setAttribute('position',new THREE.BufferAttribute(rp,3));
+const rain=new THREE.Points(rainGeo,new THREE.PointsMaterial({color:0xaeb8c4,size:1.1,transparent:true,opacity:.5}));
+scene.add(rain);
+
+/* 霧の地表もや（板を盆地に薄く） */
+const mistMat=new THREE.MeshBasicMaterial({color:0xc7cfd8,transparent:true,opacity:.0,depthWrite:false});
+const mist=new THREE.Mesh(new THREE.PlaneGeometry(620,620),mistMat);
+mist.rotation.x=-Math.PI/2; mist.position.y=14; scene.add(mist);
+
+/* ============================================================
+   位置補間
+   ============================================================ */
+function unitPos(u,time){
+  const kf=u.kf;
+  if(time<=kf[0][0]) return {x:kf[0][1],z:kf[0][2],moving:false};
+  for(let i=0;i<kf.length-1;i++){
+    if(time<=kf[i+1][0]){
+      const k=(time-kf[i][0])/(kf[i+1][0]-kf[i][0]);
+      const x=lerp(kf[i][1],kf[i+1][1],k), z=lerp(kf[i][2],kf[i+1][2],k);
+      const dx=kf[i+1][1]-kf[i][1], dz=kf[i+1][2]-kf[i][2];
+      return {x,z,moving:(dx*dx+dz*dz)>4 && k<0.999, dx,dz};
+    }
+  }
+  const last=kf[kf.length-1]; return {x:last[1],z:last[2],moving:false};
+}
+
+/* ============================================================
+   UI 配線
+   ============================================================ */
+const clockEl=document.getElementById('clock');
+const phaseEl=document.getElementById('phaseTitle');
+const capE=document.getElementById('capEvent'), capS=document.getElementById('capSub');
+const scrub=document.getElementById('scrub');
+const playBtn=document.getElementById('playBtn');
+document.getElementById('wNum').textContent=G.filter(u=>u.side==='west').reduce((a,b)=>a+b.force,0).toLocaleString();
+document.getElementById('eNum').textContent=G.filter(u=>u.side==='east').reduce((a,b)=>a+b.force,0).toLocaleString();
+
+let showLabels=true, showWeather=true, showFx=true;
+document.getElementById('togLabels').onclick=e=>{showLabels=!showLabels;e.target.classList.toggle('on',showLabels);labelRenderer.domElement.style.display=showLabels?'':'none';};
+document.getElementById('togWeather').onclick=e=>{showWeather=!showWeather;e.target.classList.toggle('on',showWeather);if(!showWeather){rain.visible=false;mistMat.opacity=0;}else rain.visible=true;};
+document.getElementById('togFx').onclick=e=>{showFx=!showFx;e.target.classList.toggle('on',showFx);};
+
+playBtn.onclick=()=>{ playing=!playing; playBtn.textContent=playing?'❚❚':'▶'; if(playing&&t>=T1-0.01){t=T0;} };
+document.getElementById('restartBtn').onclick=()=>{t=T0;curEvent=-1;capE.style.opacity=0;capS.style.opacity=0;};
+document.getElementById('speed').onchange=e=>speed=parseFloat(e.target.value);
+scrub.oninput=e=>{ t=T0+(T1-T0)*(e.target.value/1000); playing=false; playBtn.textContent='▶'; };
+
+// timeline ticks
+const track=document.getElementById('track');
+for(let h=6;h<=14;h++){ const d=document.createElement('div');d.className='tick';
+  d.style.left=((h-T0)/(T1-T0)*100)+'%'; d.textContent=h+':00'; track.appendChild(d);}
+EVENTS.forEach(ev=>{ const d=document.createElement('div');d.className='tick evt';
+  d.style.left=((ev.t-T0)/(T1-T0)*100)+'%'; track.appendChild(d);});
+
+/* カメラプリセット */
+const CAMS={
+  overview:{p:[120,300,460],t:[-30,0,40]},
+  west:    {p:[-220,120,-30],t:[-150,30,-78]},
+  matsuo:  {p:[-180,150,260],t:[-110,40,120]},
+  center:  {p:[-60,90,170],t:[-70,5,40]},
+  east:    {p:[260,120,120],t:[152,30,32]},
+};
+let camAnim=null;
+function gotoCam(key){ const c=CAMS[key]; if(!c)return;
+  camAnim={ fp:camera.position.clone(), tp:new THREE.Vector3(...c.p),
+            ft:controls.target.clone(), tt:new THREE.Vector3(...c.t), k:0 }; }
+document.querySelectorAll('[data-cam]').forEach(b=>b.onclick=()=>gotoCam(b.dataset.cam));
+
+/* 事件キャプション */
+let curEvent=-1;
+function updateEvents(){
+  let idx=-1;
+  for(let i=0;i<EVENTS.length;i++){ if(t>=EVENTS[i].t) idx=i; }
+  phaseEl.textContent = idx>=0 ? EVENTS[idx].e.replace(/ ―.*/,'').replace(/！$/,'') : '布陣';
+  if(idx!==curEvent && idx>=0){
+    curEvent=idx; const ev=EVENTS[idx];
+    capE.textContent=ev.e; capS.textContent=ev.s;
+    capE.style.opacity=1; capS.style.opacity=1;
+    if(autoCam && ev.cam) gotoCam(ev.cam);
+  }
+}
+let autoCam=true;
+
+/* ============================================================
+   メインループ
+   ============================================================ */
+const tmpV=new THREE.Vector3(); let last=performance.now();
+function animate(now){
+  requestAnimationFrame(animate);
+  const dt=Math.min((now-last)/1000,0.05); last=now;
+
+  if(playing){ t+=dt*speed*0.45; if(t>=T1){t=T1;playing=false;playBtn.textContent='▶';} }
+  scrub.value=((t-T0)/(T1-T0)*1000);
+  clockEl.textContent=fmtClock(t);
+  updateEvents();
+
+  // --- 天候：早朝の霧・小雨 → 晴れ ---
+  const fogK=clamp((t-7.0)/2.2,0,1);              // 7時から霧が晴れる
+  scene.fog.density = showWeather ? lerp(0.0052,0.0011,fogK) : 0.0011;
+  mistMat.opacity = showWeather ? lerp(0.65,0.0,fogK) : 0;
+  const rainK=clamp(1-(t-6.5)/1.6,0,1);
+  rain.material.opacity = showWeather ? rainK*0.5 : 0; rain.visible=showWeather&&rainK>0.01;
+  const day=clamp((t-6)/3,0,1);
+  sun.intensity=lerp(0.55,1.1,day); hemi.intensity=lerp(0.45,0.75,day);
+  scene.background.setHSL(0.6,0.35,lerp(0.06,0.13,day));
+  if(showWeather&&rainK>0.01){const a=rainGeo.attributes.position.array;
+    for(let i=0;i<RN;i++){a[i*3+1]-=dt*220;if(a[i*3+1]<0)a[i*3+1]=260;}rainGeo.attributes.position.needsUpdate=true;}
+
+  // --- ユニット更新 ---
+  for(const u of units){
+    const p=unitPos(u,t);
+    const y=height(p.x,p.z);
+    u.grp.position.set(p.x,y,p.z);
+
+    // 壊走・自刃でフェード
+    let vis=1;
+    if(u.perish!==undefined && t>u.perish) vis=0;
+    else if(u.rout!==undefined && t>u.rout) vis=clamp(1-(t-u.rout)/0.9,0,1);
+    u.grp.visible=vis>0.02;
+    u.box.material.forEach(m=>{m.opacity=vis;m.transparent=true;});
+
+    // 陣営色
+    const col=SIDE_COLOR[sideColorNow(u)];
+    u.box.material.forEach(m=>m.color.set(col));
+    u.labelDiv.className='lbl '+(sideColorNow(u)==='west'?'w':sideColorNow(u)==='east'?'e':'n');
+
+    // 旗を風になびかせ＆移動方向へ向ける
+    let ang=0;
+    if(p.moving){ ang=Math.atan2(p.dx,p.dz); }
+    else { ang = u.side==='west'? Math.PI*0.5 : -Math.PI*0.5; } // 対面を向く
+    u.grp.rotation.y = lerp(u.grp.rotation.y, ang, 0.1);
+    const sway=Math.sin(now*0.004+u.grp.position.x)*0.12;
+    u.flags.forEach((f,i)=>{ f.userData.flag.rotation.y=sway+Math.sin(now*0.005+i)*0.1; });
+
+    // 移動矢印
+    if(p.moving && vis>0.5){ u.arrow.visible=true; u.arrow.position.set(0,18,u.w*0.55+6);
+      u.arrow.material.opacity=.6+Math.sin(now*0.006)*0.4; }
+    else u.arrow.visible=false;
+
+    // ラベル
+    u.label.visible = showLabels && vis>0.3;
+    if(u.idle) u.labelDiv.querySelector('.force').textContent='不戦';
+  }
+
+  // --- 砲煙・銃火 ---
+  if(showFx){
+    for(const fr of FRONTS){
+      if(t>=fr.a && t<=fr.b){
+        const rate=fr.r*(fr.name.includes('裏切り')?7:2.2);
+        if(Math.random()<rate*dt*4){
+          spawnFx(fr.x,fr.z,false);
+          if(Math.random()<0.7) spawnFx(fr.x,fr.z,true);
+        }
+      }
+    }
+  }
+  for(const f of fx){ if(f.life>=0 && f.s.visible){
+    f.life+=dt; const k=f.life/f.max;
+    if(k>=1){f.s.visible=false;f.life=-1;continue;}
+    if(f.smoke){ f.s.position.y+=f.vy*dt; f.s.material.opacity=0.6*(1-k);
+      f.s.scale.setScalar(f.gr*(1+k*2.2)); }
+    else { f.s.material.opacity=1-k; f.s.scale.setScalar(f.gr*(1+k*0.5)); }
+  }}
+
+  // --- カメラ補間 ---
+  if(camAnim){ camAnim.k=Math.min(1,camAnim.k+dt*1.1);
+    const e=1-Math.pow(1-camAnim.k,3);
+    camera.position.lerpVectors(camAnim.fp,camAnim.tp,e);
+    controls.target.lerpVectors(camAnim.ft,camAnim.tt,e);
+    if(camAnim.k>=1) camAnim=null; }
+
+  controls.update();
+  renderer.render(scene,camera);
+  if(showLabels) labelRenderer.render(scene,camera);
+}
+
+// ユーザーが手動操作したら自動カメラを止める
+controls.addEventListener('start',()=>{autoCam=false; camAnim=null;});
+
+addEventListener('resize',()=>{
+  camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth,innerHeight); labelRenderer.setSize(innerWidth,innerHeight);
+});
+
+document.getElementById('loading').style.display='none';
+gotoCam('overview');
+requestAnimationFrame(animate);
+</script>
+</body>
+</html>
